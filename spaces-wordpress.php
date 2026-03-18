@@ -3,7 +3,7 @@
  * Plugin Name: Spaces WordPress
  * Plugin URI: https://github.com/spacesglobal/spaces-wordpress
  * Description: Integrates Spaces social network features into WordPress, including login and sharing functionality.
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Spaces
  * Author URI: https://spacesone.com/?utm_source=wordpress&utm_medium=spaces_wordpress&utm_campaign=author
  * License: GPL-2.0+
@@ -32,12 +32,12 @@ if (file_exists(SPACES_PLUGIN_DIR . 'vendor/autoload.php')) {
 }
 
 /**
- * Bootstrap the GitHub updater on init
+ * Bootstrap the GitHub updater on plugins_loaded (must be early enough
+ * to register pre_set_site_transient_update_plugins before WP runs it).
  */
-add_action('init', function () {
+add_action('plugins_loaded', function () {
     if (class_exists('SilverAssist\\WpGithubUpdater\\Updater')) {
         require_once SPACES_PLUGIN_DIR . 'includes/class-updater.php';
         new SpacesWordPress\Updater(__FILE__);
     }
 });
-
