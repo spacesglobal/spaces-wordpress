@@ -1,0 +1,79 @@
+name: Create Release
+
+on:
+  # Trigger manually from the Actions tab — enter the version (e.g. 1.0.1)
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. 1.0.1) — must match Version header in spaces-wordpress.php"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark as pre-release?"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      # ── 1. Checkout ─────────────────────────────────────────────────────────
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # ── 2. Install Composer dependencies (production only) ──────────────────
+      - name: Install Composer dependencies
+        run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      # ── 3. Build plugin ZIP ─────────────────────────────────────────────────
+      # Excluded from the ZIP:
+      #   .github/         – CI/CD workflows, not needed by end users
+      #   .git/            – version control internals
+      #   composer.json    – dev tooling metadata
+      #   composer.lock    – dev tooling metadata
+      #   README.md        – GitHub-flavoured readme (README.txt is the WP one)
+      #   tests/           – any future test suite
+      #   node_modules/    – any future JS tooling
+      #
+      # Add more exclusions below following the same --exclude pattern.
+      - name: Build ZIP
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          SLUG="spaces-wordpress"
+          ARCHIVE="${SLUG}-${VERSION}.zip"
+
+          zip -r "${ARCHIVE}" . \
+            --exclude "*.git*" \
+            --exclude ".github/*" \
+            --exclude "composer.json" \
+            --exclude "composer.lock" \
+            --exclude "README.md" \
+            --exclude "tests/*" \
+            --exclude "node_modules/*" \
+            --exclude "*.DS_Store"
+
+          echo "ARCHIVE=${ARCHIVE}" >> "$GITHUB_ENV"
+
+      # ── 4. Create GitHub Release and upload ZIP ──────────────────────────────
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "v${{ github.event.inputs.version }}"
+          name: "v${{ github.event.inputs.version }}"
+          body: |
+            ## Spaces WordPress v${{ github.event.inputs.version }}
+
+            ### Installation / Update
+            WordPress will automatically detect this release via the built-in updater.
+            To update manually, download `${{ env.ARCHIVE }}` and install via **Plugins → Add New → Upload Plugin**.
+
+            ### Changelog
+            _Add release notes here._
+          files: ${{ env.ARCHIVE }}
+          prerelease: ${{ github.event.inputs.prerelease }}
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
